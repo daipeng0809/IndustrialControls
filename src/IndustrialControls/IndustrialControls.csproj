@@ -13,7 +13,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
 
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Authors>daipeng0809</Authors>
     <Description>面向 Avalonia 12 的工业控件库：仪表盘、扇形/竖向进度条、电池电量、指南针、状态灯、旋转加载环、信号柱等，支持流动斜纹/高光扫掠/呼吸/流光动画、高度自定义、AOT 与高帧率数据刷新。</Description>
     <PackageId>IndustrialControls.Avalonia</PackageId>

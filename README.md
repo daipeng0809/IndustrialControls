@@ -1,6 +1,6 @@
 # IndustrialControls · Avalonia 12 工业控件库
 
-[简体中文](README.md) | [English](README.en.md)
+[简体中文](https://github.com/daipeng0809/IndustrialControls/blob/main/README.md) | [English](https://github.com/daipeng0809/IndustrialControls/blob/main/README.en.md)
 
 一套面向 **Avalonia 12 / .NET 8+** 的工业控件：仪表盘、扇形进度条、竖向进度条、电池电量、指南针、设备状态灯，
 以及旋转加载环、信号柱等动画控件。深色工业风外观、属性高度可定制、AOT 友好，并针对**高频数据刷新**做了渲染合并与缓存优化；
@@ -9,7 +9,7 @@
 [![NuGet](https://img.shields.io/nuget/v/IndustrialControls.Avalonia?color=22D3EE)](https://www.nuget.org/packages/IndustrialControls.Avalonia)
 [![Avalonia](https://img.shields.io/badge/Avalonia-12.1-8A2BE2)](https://avaloniaui.net/)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
-[![License](https://img.shields.io/badge/license-MIT-34D399)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-34D399)](https://github.com/daipeng0809/IndustrialControls/blob/main/LICENSE)
 
 ![运行仪表板](https://raw.githubusercontent.com/daipeng0809/IndustrialControls/main/assets/screenshot-dashboard.png)
 
@@ -55,7 +55,7 @@
 ### 3.1 NuGet
 
 ```bash
-dotnet add package IndustrialControls.Avalonia --version 1.1.1
+dotnet add package IndustrialControls.Avalonia --version 1.1.2
 ```
 
 ### 3.2 项目引用
@@ -476,7 +476,7 @@ AOT 需要对应平台的 C++ 工具链（Windows 上需要 Visual Studio 的 �
 dotnet pack src/IndustrialControls/IndustrialControls.csproj -c Release -o artifacts
 
 # 推送到 nuget.org
-dotnet nuget push artifacts/IndustrialControls.Avalonia.1.1.1.nupkg \
+dotnet nuget push artifacts/IndustrialControls.Avalonia.1.1.2.nupkg \
   --api-key <YOUR_API_KEY> \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -557,6 +557,11 @@ IndustrialControls/
 
 ## 13. 变更记录
 
+### 1.1.2
+
+- 修复 NuGet 包内英文 README 的中文文档链接：语言切换和 LICENSE 链接改为 GitHub 绝对地址，避免相对链接在 NuGet 页面被解析为同一份英文文档。
+- 同步中英文 README。
+
 ### 1.1.1
 
 - 完成动画功能审计：修复状态灯在停机/关闭动画时的外观回归；扇形条纹改为复用弧段几何并缓存数值文字；控件隐藏时停止动画；`SignalBars` 的速度属性统一为 `AnimationSpeed`。
@@ -573,6 +578,6 @@ IndustrialControls/
 
 ## 14. 许可
 
-[MIT](LICENSE) © 2026 daipeng0809
+[MIT](https://github.com/daipeng0809/IndustrialControls/blob/main/LICENSE) © 2026 daipeng0809
 
 欢迎提交 Issue / PR。若用于商业项目，请保留许可证声明。

@@ -1,6 +1,6 @@
 # IndustrialControls · Industrial Controls for Avalonia 12
 
-[English](README.en.md) | [简体中文](README.md)
+[English](https://github.com/daipeng0809/IndustrialControls/blob/main/README.en.md) | [简体中文](https://github.com/daipeng0809/IndustrialControls/blob/main/README.md)
 
 A set of industrial controls for **Avalonia 12 / .NET 8+**: gauge, sector progress bar, vertical progress bar, battery indicator,
 compass, status light, plus animated controls such as a loading ring and signal bars. Dark industrial styling, highly customizable
@@ -10,7 +10,7 @@ several original animation styles: flowing stripes, shimmer sweep, breathing and
 [![NuGet](https://img.shields.io/nuget/v/IndustrialControls.Avalonia?color=22D3EE)](https://www.nuget.org/packages/IndustrialControls.Avalonia)
 [![Avalonia](https://img.shields.io/badge/Avalonia-12.1-8A2BE2)](https://avaloniaui.net/)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
-[![License](https://img.shields.io/badge/license-MIT-34D399)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-34D399)](https://github.com/daipeng0809/IndustrialControls/blob/main/LICENSE)
 
 ![Dashboard](https://raw.githubusercontent.com/daipeng0809/IndustrialControls/main/assets/screenshot-dashboard.png)
 
@@ -57,7 +57,7 @@ several original animation styles: flowing stripes, shimmer sweep, breathing and
 ### 3.1 NuGet
 
 ```bash
-dotnet add package IndustrialControls.Avalonia --version 1.1.1
+dotnet add package IndustrialControls.Avalonia --version 1.1.2
 ```
 
 ### 3.2 Project reference
@@ -484,7 +484,7 @@ AOT requires the platform C++ toolchain (on Windows, the "Desktop development wi
 dotnet pack src/IndustrialControls/IndustrialControls.csproj -c Release -o artifacts
 
 # Push to nuget.org
-dotnet nuget push artifacts/IndustrialControls.Avalonia.1.1.1.nupkg \
+dotnet nuget push artifacts/IndustrialControls.Avalonia.1.1.2.nupkg \
   --api-key <YOUR_API_KEY> \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -568,6 +568,11 @@ of gauges in a single `DataTemplate`.
 
 ## 13. Changelog
 
+### 1.1.2
+
+- Fixed the Chinese documentation link in the NuGet package README: language-switch and LICENSE links are now absolute GitHub URLs, so NuGet does not resolve them to the same English README.
+- Updated the Chinese and English READMEs.
+
 ### 1.1.1
 
 - Animation audit fixes: status lights keep their static appearance when stopped/off; sector stripes reuse arc geometry and cache value text; animations stop while hidden; the `SignalBars` speed property is unified as `AnimationSpeed`.
@@ -584,6 +589,6 @@ of gauges in a single `DataTemplate`.
 
 ## 14. License
 
-[MIT](LICENSE) © 2026 daipeng0809
+[MIT](https://github.com/daipeng0809/IndustrialControls/blob/main/LICENSE) © 2026 daipeng0809
 
 Issues and PRs are welcome. For commercial use, please keep the license notice.
