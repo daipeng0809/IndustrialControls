@@ -96,6 +96,96 @@
         </StackPanel>
       </Border>
 
+      <!-- 动画开关与样式 -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="cardTitle" Text="进度动画 · 开关与样式" />
+              <TextBlock Classes="caption"
+                         Text="IsAnimated 控制动画开关，AnimationStyle 选择样式，AnimationSpeed 调整速度；关闭动画时立即回到静态画面。" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
+                          IsChecked="{Binding IsAnimationEnabled}"
+                          OnContent="动画开" OffContent="动画关" />
+          </Grid>
+
+          <Grid ColumnDefinitions="*,*,260" ColumnSpacing="20">
+            <ic:SectorProgressBar Height="220" Minimum="0" Maximum="100"
+                                  Value="{Binding DemoValue}"
+                                  Label="CPU 负载" Thickness="15"
+                                  StartAngle="135" SweepAngle="270"
+                                  IsAnimated="{Binding IsAnimationEnabled}"
+                                  AnimationStyle="{Binding SelectedAnimationStyle.Style}"
+                                  AnimationSpeed="{Binding DemoAnimationSpeed}"
+                                  ProgressBrush="{StaticResource CyanVioletBrush}"
+                                  TrackBrush="#15243A" />
+
+            <ic:VerticalProgressBar Grid.Column="1" Width="84" Height="220"
+                                    HorizontalAlignment="Center" Unit="%"
+                                    Minimum="0" Maximum="100" Value="{Binding DemoValue}"
+                                    BarWidth="26" CornerRadius="10"
+                                    IsAnimated="{Binding IsAnimationEnabled}"
+                                    AnimationStyle="{Binding SelectedAnimationStyle.Style}"
+                                    AnimationSpeed="{Binding DemoAnimationSpeed}"
+                                    ProgressBrush="{StaticResource LevelGradientBrush}"
+                                    TrackBrush="#15243A" />
+
+            <StackPanel Grid.Column="2" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Classes="caption" Text="动画样式 AnimationStyle" />
+              <ComboBox ItemsSource="{Binding AnimationStyleOptions}"
+                        SelectedItem="{Binding SelectedAnimationStyle}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AnimationStyleOption">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+
+              <TextBlock Classes="caption" Text="速度 AnimationSpeed" Margin="0,8,0,0" />
+              <Grid ColumnDefinitions="*,46" ColumnSpacing="10">
+                <Slider Minimum="0.2" Maximum="3" Value="{Binding DemoAnimationSpeed}" />
+                <TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center"
+                           Text="{Binding DemoAnimationSpeed, StringFormat='{}{0:F1}x'}" />
+              </Grid>
+
+              <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,6,0,0"
+                         Text="动画只在控件位于可视树中、实际可见且开关打开时以约 60 FPS 运行；移出可视树、隐藏或关闭开关后立即停止。" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 四种动画样式 -->
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="cardTitle" Text="四种进度动画样式" />
+          <TextBlock Classes="caption" Text="同一套属性同时适用于扇形与竖向进度条；所有效果均为几何绘制，无外部素材。" />
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" Height="230" Margin="0,8,0,0">
+            <ic:SectorProgressBar Height="220" Minimum="0" Maximum="100" Value="72"
+                                  Label="Stripes · 流动斜纹" IsAnimated="{Binding IsAnimationEnabled}"
+                                  AnimationStyle="Stripes" AnimationSpeed="0.9"
+                                  ProgressBrush="{StaticResource CyanVioletBrush}"
+                                  TrackBrush="#15243A" />
+            <ic:SectorProgressBar Grid.Column="1" Height="220" Minimum="0" Maximum="100" Value="72"
+                                  Label="Shimmer · 高光扫掠" IsAnimated="{Binding IsAnimationEnabled}"
+                                  AnimationStyle="Shimmer" AnimationSpeed="1.1"
+                                  ProgressBrush="{StaticResource TealGreenBrush}"
+                                  TrackBrush="#15243A" />
+            <ic:SectorProgressBar Grid.Column="2" Height="220" Minimum="0" Maximum="100" Value="72"
+                                  Label="Pulse · 呼吸" IsAnimated="{Binding IsAnimationEnabled}"
+                                  AnimationStyle="Pulse" AnimationSpeed="0.7"
+                                  ProgressBrush="{StaticResource AmberRedBrush}"
+                                  TrackBrush="#15243A" />
+            <ic:SectorProgressBar Grid.Column="3" Height="220" Minimum="0" Maximum="100" Value="72"
+                                  Label="Comet · 流光" IsAnimated="{Binding IsAnimationEnabled}"
+                                  AnimationStyle="Comet" AnimationSpeed="1"
+                                  ProgressBrush="{StaticResource VioletPinkBrush}"
+                                  TrackBrush="#15243A" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <WrapPanel>
         <!-- 扇形进度条 -->
         <Border Classes="card" Width="330" Margin="0,0,16,16">
@@ -105,6 +195,7 @@
             <ic:SectorProgressBar Height="230" Minimum="0" Maximum="100" Value="68"
                                   Label="CPU 负载" Thickness="16"
                                   StartAngle="135" SweepAngle="270"
+                                  IsAnimated="{Binding IsAnimationEnabled}" AnimationStyle="Shimmer"
                                   ProgressBrush="{StaticResource CyanVioletBrush}"
                                   TrackBrush="#15243A" />
           </StackPanel>
@@ -117,6 +208,7 @@
             <ic:SectorProgressBar Height="230" Minimum="0" Maximum="100" Value="42"
                                   Label="磁盘使用" Thickness="16"
                                   StartAngle="-90" SweepAngle="360"
+                                  IsAnimated="{Binding IsAnimationEnabled}" AnimationStyle="Comet"
                                   ProgressBrush="{StaticResource VioletPinkBrush}"
                                   TrackBrush="#182238" />
           </StackPanel>
@@ -131,6 +223,7 @@
               <ic:VerticalProgressBar Width="80" Height="226" HorizontalAlignment="Center"
                                       Minimum="0" Maximum="100" Value="72" Unit="%"
                                       ShowScale="True" BarWidth="26" CornerRadius="10"
+                                      IsAnimated="{Binding IsAnimationEnabled}" AnimationStyle="Stripes"
                                       ProgressBrush="{StaticResource LevelGradientBrush}"
                                       TrackBrush="#15243A" />
               <ic:VerticalProgressBar Grid.Column="1" Width="80" Height="226" HorizontalAlignment="Center"
@@ -180,14 +273,42 @@
         <Border Classes="card" Width="330" Margin="0,0,16,16">
           <StackPanel Spacing="8">
             <TextBlock Classes="cardTitle" Text="设备状态灯" />
-            <TextBlock Classes="caption" Text="StatusLight · 常亮 / 呼吸 / 关闭" />
+            <TextBlock Classes="caption" Text="StatusLight · 光晕呼吸 / 整灯呼吸 / 涟漪" />
             <StackPanel Spacing="12" Margin="0,10,0,0">
-              <ic:StatusLight Status="Normal" Label="运行中 · 呼吸灯" IsPulsing="True" />
-              <ic:StatusLight Status="Warning" Label="警告 · 常亮" />
-              <ic:StatusLight Status="Alarm" Label="告警 · 呼吸灯" IsPulsing="True" />
+              <ic:StatusLight Status="Normal" Label="运行中 · 整灯呼吸" IsPulsing="{Binding IsAnimationEnabled}" PulseStyle="Breath" />
+              <ic:StatusLight Status="Warning" Label="警告 · 光晕呼吸" IsPulsing="{Binding IsAnimationEnabled}" PulseStyle="Halo" />
+              <ic:StatusLight Status="Alarm" Label="告警 · 涟漪扩散" IsPulsing="{Binding IsAnimationEnabled}" PulseStyle="Ripple" />
               <ic:StatusLight Status="Maintenance" Label="维护 · 常亮" />
               <ic:StatusLight Status="Off" Label="停机" ShowHalo="False" />
             </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- 动态控件 -->
+        <Border Classes="card" Width="330" Margin="0,0,16,16">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="cardTitle" Text="加载环与信号柱" />
+            <TextBlock Classes="caption" Text="LoadingRing · 弧形拖尾 / 彗星 / 虚线" />
+            <StackPanel Orientation="Horizontal" Spacing="22" Margin="4,4,0,0">
+              <StackPanel Spacing="6">
+                <ic:LoadingRing Width="36" Height="36" IsSpinning="{Binding IsAnimationEnabled}" SpinStyle="Arc" RingBrush="#22D3EE" />
+                <TextBlock Classes="caption" Text="Arc" HorizontalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <ic:LoadingRing Width="36" Height="36" IsSpinning="{Binding IsAnimationEnabled}" SpinStyle="Comet" RingBrush="#FBBF24" />
+                <TextBlock Classes="caption" Text="Comet" HorizontalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <ic:LoadingRing Width="36" Height="36" IsSpinning="{Binding IsAnimationEnabled}" SpinStyle="Dashes" RingBrush="#A78BFA" />
+                <TextBlock Classes="caption" Text="Dashes" HorizontalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+
+            <TextBlock Classes="caption" Text="SignalBars · 数据活跃度" Margin="0,6,0,0" />
+            <ic:SignalBars Height="48" IsAnimated="{Binding IsAnimationEnabled}" BarCount="12" BarGap="4"
+                           BarBrush="{StaticResource TealGreenBrush}" TrackBrush="#15243A" />
+            <ic:SignalBars Height="44" IsAnimated="{Binding IsAnimationEnabled}" BarCount="7" BarGap="9" AnimationSpeed="1.5"
+                           BarBrush="{StaticResource AmberRedBrush}" ShowTrack="False" />
           </StackPanel>
         </Border>
       </WrapPanel>

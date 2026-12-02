@@ -38,6 +38,18 @@ public class SectorProgressBar : InstrumentBase
     public static readonly StyledProperty<bool> RoundCapsProperty =
         AvaloniaProperty.Register<SectorProgressBar, bool>(nameof(RoundCaps), true);
 
+    /// <summary>是否启用进度动画。</summary>
+    public static readonly StyledProperty<bool> IsAnimatedProperty =
+        AvaloniaProperty.Register<SectorProgressBar, bool>(nameof(IsAnimated));
+
+    /// <summary>进度动画样式。</summary>
+    public static readonly StyledProperty<AnimationStyle> AnimationStyleProperty =
+        AvaloniaProperty.Register<SectorProgressBar, AnimationStyle>(nameof(AnimationStyle), AnimationStyle.Stripes);
+
+    /// <summary>动画速度倍率（1 表示每秒完成一个循环）。</summary>
+    public static readonly StyledProperty<double> AnimationSpeedProperty =
+        AvaloniaProperty.Register<SectorProgressBar, double>(nameof(AnimationSpeed), 1d);
+
     /// <summary>是否显示中心数值。</summary>
     public static readonly StyledProperty<bool> ShowValueTextProperty =
         AvaloniaProperty.Register<SectorProgressBar, bool>(nameof(ShowValueText), true);
@@ -93,6 +105,12 @@ public class SectorProgressBar : InstrumentBase
     private Pen? _trackPen;
     private Pen? _progressPen;
     private Pen? _glowPen;
+    private Pen? _stripePen;
+    private Pen? _trailPen;
+    private MutableArc[]? _trailArcs;
+    private MutableArc[]? _stripeArcs;
+    private double _stripeDashLength;
+    private double _stripePeriod;
     private FormattedText? _labelText;
     private FormattedText? _valueText;
     private string? _valueTextContent;
@@ -100,6 +118,10 @@ public class SectorProgressBar : InstrumentBase
     private FontWeight _valueTextWeight;
     private FontFamily? _valueTextFamily;
     private IBrush? _valueTextBrush;
+    private string _formattedValue = string.Empty;
+    private double _formattedValueNumber = double.NaN;
+    private string? _formattedValueFormat;
+    private bool _hasFormattedValue;
 
     /// <summary>起始角度（度）。</summary>
     public double StartAngle
@@ -148,6 +170,27 @@ public class SectorProgressBar : InstrumentBase
     {
         get => GetValue(RoundCapsProperty);
         set => SetValue(RoundCapsProperty, value);
+    }
+
+    /// <summary>是否启用进度动画。</summary>
+    public bool IsAnimated
+    {
+        get => GetValue(IsAnimatedProperty);
+        set => SetValue(IsAnimatedProperty, value);
+    }
+
+    /// <summary>进度动画样式。</summary>
+    public AnimationStyle AnimationStyle
+    {
+        get => GetValue(AnimationStyleProperty);
+        set => SetValue(AnimationStyleProperty, value);
+    }
+
+    /// <summary>动画速度倍率。</summary>
+    public double AnimationSpeed
+    {
+        get => GetValue(AnimationSpeedProperty);
+        set => SetValue(AnimationSpeedProperty, value);
     }
 
     /// <summary>是否显示中心数值。</summary>
@@ -235,6 +278,17 @@ public class SectorProgressBar : InstrumentBase
     }
 
     /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsAnimatedProperty || change.Property == AnimationStyleProperty)
+        {
+            SetAnimationActive(IsAnimated && AnimationStyle != AnimationStyle.None);
+        }
+    }
+
+    /// <inheritdoc />
     protected override void RenderCore(DrawingContext context)
     {
         Size size = Bounds.Size;
@@ -266,31 +320,40 @@ public class SectorProgressBar : InstrumentBase
 
         if (normalized > 0.0005 && _progressPen is not null)
         {
-            if (fullCircle && normalized >= 0.9995)
+            double pulse = CurrentPulseOpacity();
+            using (context.PushOpacity(pulse))
             {
-                context.DrawEllipse(null, _progressPen, _center, _radius, _radius);
-            }
-            else if (_progressArc is not null)
-            {
-                // 复用同一个几何对象，每帧只更新端点，避免分配
-                _progressArc.Update(_center, _radius, StartAngle, SweepAngle * normalized);
-                PathGeometry progress = _progressArc.Geometry;
-
-                if (ProgressGlow && _glowPen is not null)
+                if (fullCircle && normalized >= 0.9995)
                 {
-                    using (context.PushOpacity(0.18))
-                    {
-                        context.DrawGeometry(null, _glowPen, progress);
-                    }
+                    context.DrawEllipse(null, _progressPen, _center, _radius, _radius);
                 }
+                else if (_progressArc is not null)
+                {
+                    // 复用同一个几何对象，每帧只更新端点，避免分配
+                    _progressArc.Update(_center, _radius, StartAngle, SweepAngle * normalized);
+                    PathGeometry progress = _progressArc.Geometry;
 
-                context.DrawGeometry(null, _progressPen, progress);
+                    if (ProgressGlow && _glowPen is not null)
+                    {
+                        using (context.PushOpacity(0.18))
+                        {
+                            context.DrawGeometry(null, _glowPen, progress);
+                        }
+                    }
+
+                    context.DrawGeometry(null, _progressPen, progress);
+                }
+            }
+
+            if (IsAnimated && AnimationStyle != AnimationStyle.None && AnimationStyle != AnimationStyle.Pulse)
+            {
+                DrawAnimatedOverlay(context, Math.Clamp(SweepAngle * normalized, -360, 360));
             }
         }
 
         if (ShowValueText && ValueBrush is not null && ValueFontSize > 0)
         {
-            string content = DrawHelper.FormatValue(Value, ValueFormat);
+            string content = GetFormattedValue();
             if (_valueText is null
                 || !string.Equals(content, _valueTextContent, StringComparison.Ordinal)
                 || _valueTextSize != ValueFontSize
@@ -318,9 +381,201 @@ public class SectorProgressBar : InstrumentBase
         }
     }
 
+    /// <summary>当前呼吸样式下的进度弧透明度；其它样式返回 1。</summary>
+    private double CurrentPulseOpacity()
+    {
+        if (!IsAnimated || AnimationStyle != AnimationStyle.Pulse)
+        {
+            return 1;
+        }
+
+        double wave = 0.5 - 0.5 * Math.Cos(AnimationPhase(CurrentAnimationSpeed()) * Math.PI * 2);
+        return 0.45 + 0.55 * wave;
+    }
+
+    private void DrawAnimatedOverlay(DrawingContext context, double sweep)
+    {
+        if (!double.IsFinite(sweep) || Math.Abs(sweep) < 4)
+        {
+            return;
+        }
+
+        double phase = AnimationPhase(CurrentAnimationSpeed());
+        switch (AnimationStyle)
+        {
+            case AnimationStyle.Stripes:
+                DrawArcStripes(context, sweep, phase);
+                break;
+
+            case AnimationStyle.Shimmer:
+                DrawArcTrail(context, sweep, phase, comet: false);
+                break;
+
+            case AnimationStyle.Comet:
+                DrawArcTrail(context, sweep, phase, comet: true);
+                break;
+        }
+    }
+
+    /// <summary>沿进度弧绘制流动的短划，形成“条纹”效果。</summary>
+    private void DrawArcStripes(DrawingContext context, double sweep, double phase)
+    {
+        if (_stripePen is null || _stripePeriod <= 0)
+        {
+            return;
+        }
+
+        double sign = sweep >= 0 ? 1 : -1;
+        double arcLength = _radius * Math.Abs(sweep) * Math.PI / 180;
+        if (arcLength < 2)
+        {
+            return;
+        }
+
+        MutableArc[] stripeArcs = GetStripeArcs();
+        double dash = _stripeDashLength;
+        double offset = phase * _stripePeriod;
+        double degreesPerPixel = 180 / (Math.PI * _radius);
+
+        using (context.PushOpacity(0.3))
+        {
+            int index = 0;
+            for (double start = -dash + offset;
+                 start < arcLength && index < stripeArcs.Length;
+                 start += _stripePeriod)
+            {
+                double a0 = Math.Max(0, start);
+                double a1 = Math.Min(arcLength, start + dash);
+                if (a1 - a0 < 0.4)
+                {
+                    continue;
+                }
+
+                double angle0 = StartAngle + sign * a0 * degreesPerPixel;
+                double angle1 = StartAngle + sign * a1 * degreesPerPixel;
+                stripeArcs[index].Update(_center, _radius, angle0, angle1 - angle0);
+                context.DrawGeometry(null, _stripePen, stripeArcs[index].Geometry);
+                index++;
+            }
+        }
+    }
+
+    /// <summary>按需创建条纹弧段池，未使用 Stripes 样式的控件不产生这部分开销。</summary>
+    private MutableArc[] GetStripeArcs()
+    {
+        if (_stripeArcs is not null)
+        {
+            return _stripeArcs;
+        }
+
+        double fullCircleLength = Math.PI * 2 * _radius;
+        int count = (int)Math.Ceiling((fullCircleLength + _stripeDashLength * 2) / _stripePeriod) + 1;
+        _stripeArcs = CreateArcPool(Math.Clamp(count, 1, 384));
+        return _stripeArcs;
+    }
+
+    private string GetFormattedValue()
+    {
+        double value = Value;
+        string? format = ValueFormat;
+        if (!_hasFormattedValue
+            || !_formattedValueNumber.Equals(value)
+            || !string.Equals(_formattedValueFormat, format, StringComparison.Ordinal))
+        {
+            _formattedValue = DrawHelper.FormatValue(value, format);
+            _formattedValueNumber = value;
+            _formattedValueFormat = format;
+            _hasFormattedValue = true;
+        }
+
+        return _formattedValue;
+    }
+
+    /// <summary>沿进度弧绘制带拖尾的高光：<paramref name="comet"/> 为 true 时带高亮头部。</summary>
+    private void DrawArcTrail(DrawingContext context, double sweep, double phase, bool comet)
+    {
+        if (_trailPen is null)
+        {
+            return;
+        }
+
+        double sign = sweep >= 0 ? 1 : -1;
+        double arcLength = _radius * Math.Abs(sweep) * Math.PI / 180;
+        if (arcLength < 3)
+        {
+            return;
+        }
+
+        MutableArc[] trailArcs = GetTrailArcs();
+        int layers = comet ? 8 : 5;
+        double tail = comet
+            ? Math.Max(Thickness * 2.4, arcLength * 0.3)
+            : Math.Max(Thickness * 2.2, arcLength * 0.16);
+        tail = Math.Min(tail, arcLength);
+        double layerLength = tail / layers;
+        double head = -tail + phase * (arcLength + tail * 2);
+        double degreesPerPixel = 180 / (Math.PI * _radius);
+        double headOpacity = comet ? 0.62 : 0.45;
+
+        // 从尾部画到头部，保证高亮头部位于拖尾之上
+        for (int i = layers - 1; i >= 0; i--)
+        {
+            double end = head - i * layerLength;
+            double start = end - layerLength;
+            double a0 = Math.Max(0, start);
+            double a1 = Math.Min(arcLength, end);
+            if (a1 - a0 < 0.4)
+            {
+                continue;
+            }
+
+            double angle0 = StartAngle + sign * a0 * degreesPerPixel;
+            double angle1 = StartAngle + sign * a1 * degreesPerPixel;
+            trailArcs[i].Update(_center, _radius, angle0, angle1 - angle0);
+
+            double opacity = headOpacity * (1 - (double)i / layers);
+            using (context.PushOpacity(opacity))
+            {
+                context.DrawGeometry(null, _trailPen, trailArcs[i].Geometry);
+            }
+        }
+
+        if (comet && head >= 0 && head <= arcLength)
+        {
+            Point headPoint = DrawHelper.PolarPoint(_center, _radius, StartAngle + sign * head * degreesPerPixel);
+            double headRadius = Math.Max(2, Thickness * 0.28);
+            using (context.PushOpacity(0.85))
+            {
+                context.DrawEllipse(Brushes.White, null, headPoint, headRadius, headRadius);
+            }
+
+            using (context.PushOpacity(0.22))
+            {
+                context.DrawEllipse(Brushes.White, null, headPoint, headRadius * 2.2, headRadius * 2.2);
+            }
+        }
+    }
+
+    /// <summary>按需创建流光拖尾的弧段池，未使用 Shimmer/Comet 样式的控件不产生这部分开销。</summary>
+    private MutableArc[] GetTrailArcs() => _trailArcs ??= CreateArcPool(10);
+
+    private MutableArc[] CreateArcPool(int count)
+    {
+        var arcs = new MutableArc[count];
+        for (int i = 0; i < arcs.Length; i++)
+        {
+            arcs[i] = new MutableArc(_radius);
+        }
+
+        return arcs;
+    }
+
+    private double CurrentAnimationSpeed()
+        => double.IsFinite(AnimationSpeed) ? Math.Clamp(AnimationSpeed, 0.05, 8) : 1;
+
     private void RebuildStatic(Size size)
     {
-        double thickness = Math.Max(0.5, Thickness);
+        double thickness = double.IsFinite(Thickness) ? Math.Max(0.5, Thickness) : 14;
         _center = new Point(size.Width / 2, size.Height / 2);
         _radius = Math.Max(1, Math.Min(size.Width, size.Height) / 2 - 2 - thickness / 2);
 
@@ -330,8 +585,24 @@ public class SectorProgressBar : InstrumentBase
         _glowPen = ProgressBrush is null
             ? null
             : DrawHelper.CreatePen(ProgressBrush, thickness + Math.Max(6, thickness * 0.9), PenLineCap.Round);
+        _stripePen = ProgressBrush is null
+            ? null
+            : DrawHelper.CreatePen(Brushes.White, thickness, PenLineCap.Flat);
+        _trailPen = ProgressBrush is null
+            ? null
+            : DrawHelper.CreatePen(Brushes.White, thickness, PenLineCap.Round);
 
         _progressArc = new MutableArc(_radius);
+        _trailArcs = null;
+        _stripeArcs = null;
+        _stripeDashLength = 0;
+        _stripePeriod = 0;
+        if (ProgressBrush is not null)
+        {
+            double dash = Math.Max(4, thickness * 0.85);
+            _stripeDashLength = dash;
+            _stripePeriod = dash * 1.9;
+        }
 
         _trackGeometry = DrawHelper.IsFullCircle(SweepAngle)
             ? null

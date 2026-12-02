@@ -2,8 +2,9 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-一套面向 **Avalonia 12 / .NET 8+** 的工业控件：仪表盘、扇形进度条、竖向进度条、电池电量、指南针、设备状态灯。
-深色工业风外观、属性高度可定制、AOT 友好，并针对**高频数据刷新**做了渲染合并与缓存优化。
+一套面向 **Avalonia 12 / .NET 8+** 的工业控件：仪表盘、扇形进度条、竖向进度条、电池电量、指南针、设备状态灯，
+以及旋转加载环、信号柱等动画控件。深色工业风外观、属性高度可定制、AOT 友好，并针对**高频数据刷新**做了渲染合并与缓存优化；
+进度条支持流动斜纹、高光扫掠、呼吸、流光等多种原创动画样式。
 
 [![NuGet](https://img.shields.io/nuget/v/IndustrialControls.Avalonia?color=22D3EE)](https://www.nuget.org/packages/IndustrialControls.Avalonia)
 [![Avalonia](https://img.shields.io/badge/Avalonia-12.1-8A2BE2)](https://avaloniaui.net/)
@@ -19,17 +20,21 @@
 | 能力 | 说明 |
 |---|---|
 | 工业仪表盘 `Gauge` | 自定义扇形刻度范围、刻度密度、彩色分区、指针形状/长度/宽度/颜色、标题/单位/数值文字的位置·字号·颜色·字体 |
-| 扇形进度条 `SectorProgressBar` | 270° / 360° 任意弧度，支持渐变画刷、圆角端点、柔光、中心数值与说明文字 |
-| 竖向进度条 `VerticalProgressBar` | 连续/分段填充、上下方向、圆角、右侧刻度、顶部数值，适合液位、料位、湿度 |
+| 扇形进度条 `SectorProgressBar` | 270° / 360° 任意弧度，支持渐变画刷、圆角端点、柔光、中心数值与说明文字，可开启进度动画 |
+| 竖向进度条 `VerticalProgressBar` | 连续/分段填充、上下方向、圆角、右侧刻度、顶部数值，适合液位、料位、湿度，可开启进度动画 |
+| 进度动画 | `IsAnimated` 开关 + `AnimationStyle`（流动斜纹 / 高光扫掠 / 呼吸 / 流光）+ `AnimationSpeed`，全部为几何绘制 |
 | 电池电量 `BatteryIndicator` | 电量填充、低电量/危险自动配色、充电闪电标识、百分比文字 |
 | 指南针 `Compass` | 航向角、中英文方位、角度与方位名称、主副刻度，可直接表示风向 |
-| 设备状态灯 `StatusLight` | 运行/警告/告警/维护/停机，支持呼吸灯与说明文字 |
+| 设备状态灯 `StatusLight` | 运行/警告/告警/维护/停机，支持光晕呼吸、整灯呼吸、涟漪扩散与说明文字 |
+| 旋转加载环 `LoadingRing` | 弧形拖尾 / 彗星 / 虚线三种旋转样式，可调转速、粗度与颜色，适合加载/通讯状态 |
+| 信号柱 `SignalBars` | 一排上下跳动的柱形指示，可调柱数、速度与配色，适合信号强度、音频电平、数据活跃度 |
 | 高频数据刷新 | `Value` 可从任意线程赋值，控件自动封送到 UI 线程并按帧合并；静态部分缓存 |
 | AOT / 裁剪 | `IsAotCompatible`，不使用反射、动态类型或运行时序列化；XAML 编译绑定 |
 | 跨平台 | Windows / Linux / macOS（Avalonia 12 支持的全部桌面平台） |
 
 > 本项目为独立实现。仅在“工业仪表盘的交互与视觉概念”上参考了社区中的同类项目，
-> 未复制任何第三方源码、图片或资源，所有绘制代码、API 设计与配色均为原创。
+> 未复制任何第三方源码、图片或资源；所有绘制代码、API 设计与配色均为原创。
+> 动画效果（流动斜纹、高光扫掠、呼吸、流光）均为通用几何绘制，不含任何第三方素材或视频引用。
 
 ---
 
@@ -50,7 +55,7 @@
 ### 3.1 NuGet
 
 ```bash
-dotnet add package IndustrialControls.Avalonia --version 1.0.1
+dotnet add package IndustrialControls.Avalonia --version 1.1.1
 ```
 
 ### 3.2 项目引用
@@ -136,7 +141,7 @@ _ = Task.Run(async () =>
 |---|---|---|
 | 刷新请求合并 | `InstrumentBase.RequestRender` / `Value` setter | 后台高频写入只产生极少量 UI 线程任务 |
 | 静态缓存 | 各控件的 `RebuildStatic` | 刻度、刻度数字、色带、标题等只在尺寸/外观变化时重建 |
-| 几何复用 | `MutableArc` / 指针缓存几何 | 进度弧与指针每帧只更新参数，不重新分配几何对象 |
+| 几何复用 | `MutableArc` / 指针缓存几何 / 条纹弧段池 | 进度弧、指针和动画条纹每帧只更新参数，不重新分配几何对象 |
 | 文本缓存 | `FormattedText` 字段复用 | 数值文字只在格式化结果变化时才重新排版 |
 | 纯绘制控件 | 直接重写 `Render(DrawingContext)` | 没有子控件、没有模板、数值变化不触发测量/布局 |
 | 不可变默认画刷 | `IndustrialPalette` | 默认画刷跨控件共享，避免每帧分配 |
@@ -147,7 +152,15 @@ _ = Task.Run(async () =>
 
 - `Value`：**任意线程**可写。
 - `Minimum` / `Maximum` / `Ranges` / 字体、颜色、角度等外观属性：请在 **UI 线程**修改（属于一次性配置）。
-- `StatusLight` 的呼吸动画使用 `DispatcherTimer`，只在 `IsPulsing = true` 且控件在可视树中时运行。
+- 动画开关与样式属性（`IsAnimated` / `AnimationStyle` / `AnimationSpeed` / `IsPulsing` / `PulseStyle` 等）：请在 **UI 线程**修改。
+
+### 5.4 动画与帧率
+
+- 所有动画控件都继承自 `AnimatedControl`，通过一个 16 ms 的 `DispatcherTimer`（约 60 FPS）驱动重绘。
+- 动画只在**控件位于可视树中、实际可见**且**动画开关打开**时运行；移出可视树、被隐藏或关闭开关后立即停止，动画时间归零。
+- 动画帧只更新相位并调用 `InvalidateVisual()`，不触发测量/布局，也不重建刻度、文字等静态缓存。
+- `AnimationSpeed` 是倍率（1 表示每秒完成一个循环）；`StatusLight.PulsePeriod` 以秒为单位指定呼吸周期。
+- 同一界面同时存在大量动画控件时，建议只对关键指标开启，或适当降低 `AnimationSpeed`，以减少视觉干扰与绘制开销。
 
 ---
 
@@ -254,6 +267,9 @@ _ = Task.Run(async () =>
 | `TrackBrush` / `ProgressBrush` | `#1E293B` / `#22D3EE` | 轨道/进度颜色（支持渐变） |
 | `ProgressGlow` | `true` | 进度弧柔光 |
 | `RoundCaps` | `true` | 端点是否圆角 |
+| `IsAnimated` | `false` | 是否启用进度动画（开关） |
+| `AnimationStyle` | `Stripes` | `Stripes` 流动斜纹 / `Shimmer` 高光扫掠 / `Pulse` 呼吸 / `Comet` 流光 / `None` |
+| `AnimationSpeed` | `1` | 动画速度倍率（1 表示每秒完成一个循环） |
 | `ShowValueText` / `ValueFormat` | `true` / `"F0"` | 中心数值 |
 | `ValueFontSize` / `ValueBrush` / `ValueFontFamily` / `ValueFontWeight` / `ValueOffset` | `30` / 白 / 系统 / `Bold` / `(0,-4)` | 数值样式 |
 | `Label` / `LabelFontSize` / `LabelBrush` / `LabelFontFamily` / `LabelOffset` | 空 / `12` / 灰 / 系统 / `(0,28)` | 说明文字 |
@@ -273,6 +289,11 @@ _ = Task.Run(async () =>
 <!-- 整圆环形进度条 -->
 <ic:SectorProgressBar Height="200" Value="42" StartAngle="-90" SweepAngle="360"
                       Thickness="16" ProgressBrush="#A78BFA" />
+
+<!-- 流动斜纹动画：可切换 Shimmer / Pulse / Comet -->
+<ic:SectorProgressBar Height="220" Value="68" Label="CPU 负载"
+                      IsAnimated="True" AnimationStyle="Stripes" AnimationSpeed="0.9"
+                      ProgressBrush="#22D3EE" />
 ```
 
 ### 7.3 `VerticalProgressBar` 竖向进度条
@@ -283,6 +304,9 @@ _ = Task.Run(async () =>
 | `BarWidth` / `CornerRadius` | `22 / 8` | 条体宽度与圆角 |
 | `TrackBrush` / `ProgressBrush` / `ProgressGlow` | `#1E293B` / `#22D3EE` / `true` | 轨道与填充 |
 | `SegmentCount` / `SegmentGap` | `0 / 4` | 分段数量（0 = 连续）与间距 |
+| `IsAnimated` | `false` | 是否启用进度动画（开关） |
+| `AnimationStyle` | `Stripes` | `Stripes` / `Shimmer` / `Pulse` / `Comet` / `None` |
+| `AnimationSpeed` | `1` | 动画速度倍率 |
 | `ShowValueText` / `ValueFormat` / `Unit` | `true` / `"F0"` / 空 | 顶部数值 |
 | `ValueFontSize` / `ValueBrush` / `ValueFontFamily` / `ValueFontWeight` | `18` / 白 / 系统 / `SemiBold` | 数值样式 |
 | `ShowScale` / `ScaleCount` | `false / 5` | 右侧刻度 |
@@ -300,6 +324,11 @@ _ = Task.Run(async () =>
 <ic:VerticalProgressBar Width="80" Height="260" Value="55" Unit="%"
                         SegmentCount="12" SegmentGap="4"
                         BarWidth="26" ProgressBrush="#34D399" />
+
+<!-- 带动画的液位：分段之间也保持连续条纹 -->
+<ic:VerticalProgressBar Width="90" Height="260" Value="72" Unit="%"
+                        IsAnimated="True" AnimationStyle="Stripes"
+                        BarWidth="26" ProgressBrush="#22D3EE" />
 ```
 
 ### 7.4 `BatteryIndicator` 电池电量
@@ -350,24 +379,70 @@ _ = Task.Run(async () =>
 | 属性 | 默认值 | 说明 |
 |---|---|---|
 | `Status` | `Off` | `Off` / `Normal` / `Warning` / `Alarm` / `Maintenance` |
-| `IsPulsing` | `false` | 呼吸灯（仅控件在可视树中时运行） |
+| `IsPulsing` | `false` | 呼吸灯开关（仅控件在可视树中且状态不为 Off 时运行） |
+| `PulseStyle` | `Halo` | `Halo` 光晕呼吸 / `Breath` 整灯呼吸 / `Ripple` 涟漪扩散 |
+| `PulsePeriod` | `2.4` | 呼吸周期（秒，0.4~20） |
 | `Diameter` / `ShowHalo` | `16 / true` | 灯珠直径与光晕 |
 | `Label` / `LabelFontSize` / `LabelBrush` / `LabelFontFamily` / `LabelGap` | 空 / `13` / 白 / 系统 / `8` | 右侧说明文字 |
 
 ```xml
-<ic:StatusLight Status="Normal" Label="1# 空压机 · 运行中" IsPulsing="True" />
-<ic:StatusLight Status="Alarm" Label="3# 冷却塔 · 温度告警" IsPulsing="True" />
+<!-- 光晕呼吸（默认） -->
+<ic:StatusLight Status="Normal" Label="1# 空压机 · 运行中" IsPulsing="True" PulseStyle="Halo" />
+
+<!-- 整灯呼吸：灯珠亮度与光晕同步 -->
+<ic:StatusLight Status="Warning" Label="2# 水泵 · 振动偏高"
+                IsPulsing="True" PulseStyle="Breath" PulsePeriod="3" />
+
+<!-- 涟漪：光圈从灯珠向外扩散并淡出 -->
+<ic:StatusLight Status="Alarm" Label="3# 冷却塔 · 温度告警"
+                IsPulsing="True" PulseStyle="Ripple" />
+```
+
+### 7.7 `LoadingRing` 旋转加载环
+
+| 属性 | 默认值 | 说明 |
+|---|---|---|
+| `IsSpinning` | `false` | 是否旋转 |
+| `SpinStyle` | `Arc` | `Arc` 弧形拖尾 / `Comet` 彗星 / `Dashes` 虚线 |
+| `SpinSpeed` | `0.9` | 转速（圈/秒） |
+| `Thickness` | `6` | 圆环粗度 |
+| `RingBrush` / `TrackBrush` | `#22D3EE` / `#1E293B` | 圆环与轨道颜色 |
+| `ShowTrack` | `true` | 是否显示轨道圆环 |
+| `RoundCaps` | `true` | 端点是否圆角 |
+
+```xml
+<ic:LoadingRing Width="40" Height="40" IsSpinning="True" SpinStyle="Comet" RingBrush="#FBBF24" />
+<ic:LoadingRing Width="24" Height="24" IsSpinning="True" SpinStyle="Dashes" SpinSpeed="1.4" />
+```
+
+### 7.8 `SignalBars` 信号柱
+
+| 属性 | 默认值 | 说明 |
+|---|---|---|
+| `IsAnimated` | `false` | 是否播放跳动动画 |
+| `BarCount` | `7` | 柱子数量（1~64） |
+| `BarGap` / `CornerRadius` | `4 / 3` | 柱子间距与圆角 |
+| `MinBarRatio` | `0.18` | 柱子的最小高度比例（0~1） |
+| `AnimationSpeed` | `0.8` | 动画速度倍率 |
+| `BarBrush` / `TrackBrush` | `#22D3EE` / `#1E293B` | 柱子与轨道颜色 |
+| `ShowTrack` | `true` | 是否绘制轨道背景 |
+
+```xml
+<ic:SignalBars Width="220" Height="56" IsAnimated="True" BarCount="12" AnimationSpeed="1.2" />
 ```
 
 ---
 
 ## 8. 示例程序
 
-示例应用 `samples/IndustrialControls.Demo` 包含三个页面：
+示例应用 `samples/IndustrialControls.Demo` 包含四个页面：
 
-1. **运行仪表板**：温度 / 湿度 / 风速 / 风向 / 电池 / 设备状态，模拟 400 ms 随机游走数据。
-2. **控件画廊**：所有控件与可调属性（滑块实时调整起始角、扫过角、轨道粗度、指针长度），三种指针形状对比。
-3. **性能压力测试**：后台线程以约 6,000 次/秒写入 12 个控件，并显示 UI 心跳，验证刷新合并效果。
+1. **运行仪表板**：温度 / 湿度 / 风速 / 风向 / 电池 / 设备状态，模拟 400 ms 随机游走数据；状态灯演示光晕呼吸、整灯呼吸与涟漪。
+2. **控件画廊**：所有控件与可调属性（滑块实时调整起始角、扫过角、轨道粗度、指针长度），三种指针形状对比；
+   以及动画开关、样式下拉框、速度滑块、四种动画样式对比、加载环和信号柱。
+3. **动画演示**：独立的动画演示页，集中展示动画总控（开关 / 样式 / 速度 / 数值）、四种进度动画样式、
+   竖向连续与分段动画、三种呼吸灯样式、加载环旋转样式和信号柱跳动效果。
+4. **性能压力测试**：后台线程以约 6,000 次/秒写入 12 个控件，并显示 UI 心跳，验证刷新合并效果。
 
 ![控件画廊](https://raw.githubusercontent.com/daipeng0809/IndustrialControls/main/assets/screenshot-gallery.png)
 
@@ -401,7 +476,7 @@ AOT 需要对应平台的 C++ 工具链（Windows 上需要 Visual Studio 的 �
 dotnet pack src/IndustrialControls/IndustrialControls.csproj -c Release -o artifacts
 
 # 推送到 nuget.org
-dotnet nuget push artifacts/IndustrialControls.Avalonia.1.0.1.nupkg \
+dotnet nuget push artifacts/IndustrialControls.Avalonia.1.1.1.nupkg \
   --api-key <YOUR_API_KEY> \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -424,15 +499,18 @@ IndustrialControls/
 │   ├── IndustrialControls.csproj
 │   ├── AssemblyInfo.cs                  # XAML 命名空间映射
 │   ├── Controls/
+│   │   ├── AnimatedControl.cs           # 帧动画基类（自动启停、相位）
 │   │   ├── InstrumentBase.cs            # 数值、渲染合并、静态缓存基类
 │   │   ├── Gauge.cs
 │   │   ├── SectorProgressBar.cs
 │   │   ├── VerticalProgressBar.cs
 │   │   ├── BatteryIndicator.cs
 │   │   ├── Compass.cs
-│   │   └── StatusLight.cs
-│   ├── Models/                          # GaugeRange / NeedleShape / IndicatorStatus / BarDirection
-│   └── Primitives/                      # 绘图与配色辅助（内部）
+│   │   ├── StatusLight.cs
+│   │   ├── LoadingRing.cs               # 旋转加载环
+│   │   └── SignalBars.cs                # 信号柱
+│   ├── Models/                          # GaugeRange / NeedleShape / IndicatorStatus / BarDirection / AnimationStyle / PulseStyle / SpinStyle
+│   └── Primitives/                      # 绘图与配色辅助、动画驱动器（内部）
 └── samples/IndustrialControls.Demo/     # 示例应用
 ```
 
@@ -467,8 +545,9 @@ IndustrialControls/
 **Q7：`Compass` 的 `Value` 超出 0~360 会怎样？**
 显示时会自动按 360 取模（例如 `-30` 显示为 `330°`），不会抛异常。
 
-**Q8：状态灯的呼吸动画会一直占用 CPU 吗？**
-只有 `IsPulsing = true` 且控件在可视树中时才启动 33 ms 的 `DispatcherTimer`；关闭或移出可视树后立即停止。
+**Q8：动画会一直占用 CPU 吗？**
+不会。所有动画控件只在“动画开关打开 + 控件位于可视树中 + 实际可见”时运行 16 ms 的 `DispatcherTimer`（约 60 FPS）；
+关闭开关、状态变为 `Off`、被隐藏或移出可视树后会立即停止。动画帧只调用 `InvalidateVisual()`，不触发测量与布局。
 
 **Q9：控件能否在 `ItemsControl` / `DataTemplate` 中大量使用？**
 可以。控件没有模板和子视觉树，`Value` 更新只重绘自身；但仍建议避免在 `DataTemplate` 中放置数百个仪表盘。
@@ -476,7 +555,23 @@ IndustrialControls/
 
 ---
 
-## 13. 许可
+## 13. 变更记录
+
+### 1.1.1
+
+- 完成动画功能审计：修复状态灯在停机/关闭动画时的外观回归；扇形条纹改为复用弧段几何并缓存数值文字；控件隐藏时停止动画；`SignalBars` 的速度属性统一为 `AnimationSpeed`。
+- 示例新增“动画演示”页；控件画廊的动画总开关现在覆盖所有演示动画控件。
+- 同步更新中英文文档。
+
+### 1.1.0
+
+- 进度条新增 `IsAnimated` 开关与 `AnimationStyle`（Stripes / Shimmer / Pulse / Comet），支持 `AnimationSpeed` 调节。
+- `StatusLight` 新增 `PulseStyle`（Halo / Breath / Ripple）与 `PulsePeriod`。
+- 新增 `LoadingRing`（Arc / Comet / Dashes）与 `SignalBars` 动画控件。
+
+---
+
+## 14. 许可
 
 [MIT](LICENSE) © 2026 daipeng0809
 

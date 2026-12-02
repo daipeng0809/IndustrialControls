@@ -2,8 +2,10 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-A set of industrial controls for **Avalonia 12 / .NET 8+**: gauge, sector progress bar, vertical progress bar, battery indicator, compass and status light.
-Dark industrial styling, highly customizable properties, AOT friendly, with render batching and caching optimized for **high-frequency data updates**.
+A set of industrial controls for **Avalonia 12 / .NET 8+**: gauge, sector progress bar, vertical progress bar, battery indicator,
+compass, status light, plus animated controls such as a loading ring and signal bars. Dark industrial styling, highly customizable
+properties, AOT friendly, with render batching and caching optimized for **high-frequency data updates**. Progress bars support
+several original animation styles: flowing stripes, shimmer sweep, breathing and comet.
 
 [![NuGet](https://img.shields.io/nuget/v/IndustrialControls.Avalonia?color=22D3EE)](https://www.nuget.org/packages/IndustrialControls.Avalonia)
 [![Avalonia](https://img.shields.io/badge/Avalonia-12.1-8A2BE2)](https://avaloniaui.net/)
@@ -19,18 +21,22 @@ Dark industrial styling, highly customizable properties, AOT friendly, with rend
 | Capability | Description |
 |---|---|
 | `Gauge` | Custom sector range, tick density, colored ranges, needle shape/length/width/color, title/unit/value text position, size, color and font |
-| `SectorProgressBar` | Any sweep from 270° to 360°, gradient brushes, rounded caps, glow, centered value and label text |
-| `VerticalProgressBar` | Continuous or segmented fill, bottom-up/top-down direction, rounded corners, right-side scale, value on top — ideal for level, tank and humidity |
+| `SectorProgressBar` | Any sweep from 270° to 360°, gradient brushes, rounded caps, glow, centered value and label text, optional progress animation |
+| `VerticalProgressBar` | Continuous or segmented fill, bottom-up/top-down direction, rounded corners, right-side scale, value on top — ideal for level, tank and humidity, optional progress animation |
+| Progress animation | `IsAnimated` switch + `AnimationStyle` (Stripes / Shimmer / Pulse / Comet) + `AnimationSpeed`; all effects are drawn with geometry |
 | `BatteryIndicator` | Level fill, automatic low/critical colors, charging bolt, percentage text |
 | `Compass` | Heading angle, English/Chinese cardinals, heading and direction text, major/minor ticks — also usable as a wind vane |
-| `StatusLight` | Normal/Warning/Alarm/Maintenance/Off, optional pulsing and label text |
+| `StatusLight` | Normal/Warning/Alarm/Maintenance/Off, halo breathing, full-lamp breathing, ripple and label text |
+| `LoadingRing` | Arc / Comet / Dashes spin styles, adjustable speed, thickness and color — ideal for loading and communication states |
+| `SignalBars` | A row of bouncing bars with adjustable count, speed and colors — ideal for signal strength, audio level or data activity |
 | High-frequency updates | `Value` can be assigned from any thread; the control marshals to the UI thread and merges updates per frame; static parts are cached |
 | AOT / trimming | `IsAotCompatible`, no reflection, dynamic types or runtime serialization; compiled XAML bindings |
 | Cross-platform | Windows / Linux / macOS (all desktop platforms supported by Avalonia 12) |
 
 > This project is an independent implementation. Only the interaction and visual concept of "industrial gauges" were inspired
 > community projects such. No third-party source code, images or assets were copied; all drawing code, API design
-> and colors are original.
+> and colors are original. The animation effects (flowing stripes, shimmer sweep, breathing and comet) are generic geometry,
+> with no third-party assets or video references.
 
 ---
 
@@ -51,7 +57,7 @@ Dark industrial styling, highly customizable properties, AOT friendly, with rend
 ### 3.1 NuGet
 
 ```bash
-dotnet add package IndustrialControls.Avalonia --version 1.0.1
+dotnet add package IndustrialControls.Avalonia --version 1.1.1
 ```
 
 ### 3.2 Project reference
@@ -138,7 +144,7 @@ _ = Task.Run(async () =>
 |---|---|---|
 | Refresh request batching | `InstrumentBase.RequestRender` / `Value` setter | High-frequency background writes create very few UI-thread jobs |
 | Static cache | `RebuildStatic` in each control | Ticks, labels, ranges and title are rebuilt only when size/appearance changes |
-| Geometry reuse | `MutableArc` / cached needle geometry | Progress arcs and needles only update parameters per frame; no new geometry objects |
+| Geometry reuse | `MutableArc` / cached needle geometry / stripe arc pool | Progress arcs, needles and animated stripes only update parameters per frame; no new geometry objects |
 | Text cache | Reused `FormattedText` fields | Value text is re-laid out only when the formatted result changes |
 | Draw-only controls | `Render(DrawingContext)` override | No children, no template; value changes do not trigger measure/layout |
 | Immutable default brushes | `IndustrialPalette` | Default brushes are shared across controls, avoiding per-frame allocations |
@@ -150,7 +156,17 @@ The stress-test page of the sample measures **~6,000 control writes per second**
 
 - `Value`: writable from **any thread**.
 - `Minimum` / `Maximum` / `Ranges` / fonts, colors and angles: modify on the **UI thread** (one-time configuration).
-- The `StatusLight` pulse animation uses a `DispatcherTimer` that runs only while `IsPulsing = true` and the control is attached to the visual tree.
+- Animation switches and styles (`IsAnimated` / `AnimationStyle` / `AnimationSpeed` / `IsPulsing` / `PulseStyle`): modify on the **UI thread**.
+
+### 5.4 Animation and frame rate
+
+- Every animated control derives from `AnimatedControl` and is driven by a single 16 ms `DispatcherTimer` (~60 FPS).
+- Animation runs only while the control is **attached to the visual tree, effectively visible** and its **animation switch is on**; it stops
+  immediately when disabled, hidden or detached, and the animation time resets to zero.
+- Animation frames only update the phase and call `InvalidateVisual()`; they do not trigger measure/layout or rebuild static caches.
+- `AnimationSpeed` is a multiplier (1 = one cycle per second); `StatusLight.PulsePeriod` is expressed in seconds.
+- When many animated controls share one screen, enable animation only for key metrics or lower `AnimationSpeed` to reduce visual noise
+  and drawing cost.
 
 ---
 
@@ -257,6 +273,9 @@ The gauge refreshes automatically after the collection or any range property cha
 | `TrackBrush` / `ProgressBrush` | `#1E293B` / `#22D3EE` | Track/progress colors (gradients supported) |
 | `ProgressGlow` | `true` | Progress glow |
 | `RoundCaps` | `true` | Rounded arc caps |
+| `IsAnimated` | `false` | Enables the progress animation |
+| `AnimationStyle` | `Stripes` | `Stripes` / `Shimmer` / `Pulse` / `Comet` / `None` |
+| `AnimationSpeed` | `1` | Animation speed multiplier (1 = one cycle per second) |
 | `ShowValueText` / `ValueFormat` | `true` / `"F0"` | Centered value |
 | `ValueFontSize` / `ValueBrush` / `ValueFontFamily` / `ValueFontWeight` / `ValueOffset` | `30` / white / system / `Bold` / `(0,-4)` | Value text style |
 | `Label` / `LabelFontSize` / `LabelBrush` / `LabelFontFamily` / `LabelOffset` | empty / `12` / gray / system / `(0,28)` | Label text |
@@ -276,6 +295,11 @@ The gauge refreshes automatically after the collection or any range property cha
 <!-- Full-circle ring -->
 <ic:SectorProgressBar Height="200" Value="42" StartAngle="-90" SweepAngle="360"
                       Thickness="16" ProgressBrush="#A78BFA" />
+
+<!-- Flowing-stripe animation; switch to Shimmer / Pulse / Comet as needed -->
+<ic:SectorProgressBar Height="220" Value="68" Label="CPU load"
+                      IsAnimated="True" AnimationStyle="Stripes" AnimationSpeed="0.9"
+                      ProgressBrush="#22D3EE" />
 ```
 
 ### 7.3 `VerticalProgressBar`
@@ -286,6 +310,9 @@ The gauge refreshes automatically after the collection or any range property cha
 | `BarWidth` / `CornerRadius` | `22 / 8` | Bar width and corner radius |
 | `TrackBrush` / `ProgressBrush` / `ProgressGlow` | `#1E293B` / `#22D3EE` / `true` | Track and fill |
 | `SegmentCount` / `SegmentGap` | `0 / 4` | Segment count (0 = continuous) and gap |
+| `IsAnimated` | `false` | Enables the progress animation |
+| `AnimationStyle` | `Stripes` | `Stripes` / `Shimmer` / `Pulse` / `Comet` / `None` |
+| `AnimationSpeed` | `1` | Animation speed multiplier |
 | `ShowValueText` / `ValueFormat` / `Unit` | `true` / `"F0"` / empty | Value on top |
 | `ValueFontSize` / `ValueBrush` / `ValueFontFamily` / `ValueFontWeight` | `18` / white / system / `SemiBold` | Value text style |
 | `ShowScale` / `ScaleCount` | `false / 5` | Right-side scale |
@@ -303,6 +330,11 @@ The gauge refreshes automatically after the collection or any range property cha
 <ic:VerticalProgressBar Width="80" Height="260" Value="55" Unit="%"
                         SegmentCount="12" SegmentGap="4"
                         BarWidth="26" ProgressBrush="#34D399" />
+
+<!-- Animated level: stripes stay continuous across segments -->
+<ic:VerticalProgressBar Width="90" Height="260" Value="72" Unit="%"
+                        IsAnimated="True" AnimationStyle="Stripes"
+                        BarWidth="26" ProgressBrush="#22D3EE" />
 ```
 
 ### 7.4 `BatteryIndicator`
@@ -353,24 +385,72 @@ The gauge refreshes automatically after the collection or any range property cha
 | Property | Default | Description |
 |---|---|---|
 | `Status` | `Off` | `Off` / `Normal` / `Warning` / `Alarm` / `Maintenance` |
-| `IsPulsing` | `false` | Pulsing (runs only while attached to the visual tree) |
+| `IsPulsing` | `false` | Pulsing switch (runs only while attached and `Status` is not `Off`) |
+| `PulseStyle` | `Halo` | `Halo` halo breathing / `Breath` full-lamp breathing / `Ripple` expanding ripples |
+| `PulsePeriod` | `2.4` | Breathing period in seconds (0.4~20) |
 | `Diameter` / `ShowHalo` | `16 / true` | Lamp diameter and halo |
 | `Label` / `LabelFontSize` / `LabelBrush` / `LabelFontFamily` / `LabelGap` | empty / `13` / white / system / `8` | Label text on the right |
 
 ```xml
-<ic:StatusLight Status="Normal" Label="Compressor #1 · Running" IsPulsing="True" />
-<ic:StatusLight Status="Alarm" Label="Cooling tower #3 · Temperature alarm" IsPulsing="True" />
+<!-- Halo breathing (default) -->
+<ic:StatusLight Status="Normal" Label="Compressor #1 · Running" IsPulsing="True" PulseStyle="Halo" />
+
+<!-- Full-lamp breathing: lamp brightness and halo breathe together -->
+<ic:StatusLight Status="Warning" Label="Pump #2 · High vibration"
+                IsPulsing="True" PulseStyle="Breath" PulsePeriod="3" />
+
+<!-- Ripple: rings expand from the lamp and fade out -->
+<ic:StatusLight Status="Alarm" Label="Cooling tower #3 · Temperature alarm"
+                IsPulsing="True" PulseStyle="Ripple" />
+```
+
+### 7.7 `LoadingRing`
+
+| Property | Default | Description |
+|---|---|---|
+| `IsSpinning` | `false` | Whether the ring spins |
+| `SpinStyle` | `Arc` | `Arc` fading tail / `Comet` comet / `Dashes` dashed ring |
+| `SpinSpeed` | `0.9` | Rotations per second |
+| `Thickness` | `6` | Ring thickness |
+| `RingBrush` / `TrackBrush` | `#22D3EE` / `#1E293B` | Ring and track colors |
+| `ShowTrack` | `true` | Show the track ring |
+| `RoundCaps` | `true` | Rounded caps |
+
+```xml
+<ic:LoadingRing Width="40" Height="40" IsSpinning="True" SpinStyle="Comet" RingBrush="#FBBF24" />
+<ic:LoadingRing Width="24" Height="24" IsSpinning="True" SpinStyle="Dashes" SpinSpeed="1.4" />
+```
+
+### 7.8 `SignalBars`
+
+| Property | Default | Description |
+|---|---|---|
+| `IsAnimated` | `false` | Whether the bars bounce |
+| `BarCount` | `7` | Bar count (1~64) |
+| `BarGap` / `CornerRadius` | `4 / 3` | Bar gap and corner radius |
+| `MinBarRatio` | `0.18` | Minimum bar height ratio (0~1) |
+| `AnimationSpeed` | `0.8` | Animation speed multiplier |
+| `BarBrush` / `TrackBrush` | `#22D3EE` / `#1E293B` | Bar and track colors |
+| `ShowTrack` | `true` | Draw the track background |
+
+```xml
+<ic:SignalBars Width="220" Height="56" IsAnimated="True" BarCount="12" AnimationSpeed="1.2" />
 ```
 
 ---
 
 ## 8. Sample Application
 
-`samples/IndustrialControls.Demo` contains three pages:
+`samples/IndustrialControls.Demo` contains four pages:
 
-1. **Dashboard**: temperature / humidity / wind speed / wind direction / battery / device status, simulated with a 400 ms random walk.
-2. **Gallery**: every control plus adjustable properties (sliders for start angle, sweep angle, track thickness and needle length) and a needle-shape comparison.
-3. **Stress test**: a background thread writes to 12 controls at ~6,000 writes per second and shows the UI heartbeat to verify update batching.
+1. **Dashboard**: temperature / humidity / wind speed / wind direction / battery / device status, simulated with a 400 ms random walk;
+   the status lights demonstrate halo breathing, full-lamp breathing and ripples.
+2. **Gallery**: every control plus adjustable properties (sliders for start angle, sweep angle, track thickness and needle length),
+   a needle-shape comparison, an animation switch, a style combo box, a speed slider, a four-style animation comparison,
+   plus the loading ring and signal bars.
+3. **Animation demo**: a dedicated page for animation switches (on/off, style, speed, value), the four progress animation styles,
+   continuous and segmented vertical animations, the three status-light breathing styles, loading-ring spin styles and signal bars.
+4. **Stress test**: a background thread writes to 12 controls at ~6,000 writes per second and shows the UI heartbeat to verify update batching.
 
 ![Gallery](https://raw.githubusercontent.com/daipeng0809/IndustrialControls/main/assets/screenshot-gallery.png)
 
@@ -404,7 +484,7 @@ AOT requires the platform C++ toolchain (on Windows, the "Desktop development wi
 dotnet pack src/IndustrialControls/IndustrialControls.csproj -c Release -o artifacts
 
 # Push to nuget.org
-dotnet nuget push artifacts/IndustrialControls.Avalonia.1.0.1.nupkg \
+dotnet nuget push artifacts/IndustrialControls.Avalonia.1.1.1.nupkg \
   --api-key <YOUR_API_KEY> \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -427,15 +507,18 @@ IndustrialControls/
 │   ├── IndustrialControls.csproj
 │   ├── AssemblyInfo.cs                  # XAML namespace mapping
 │   ├── Controls/
+│   │   ├── AnimatedControl.cs           # Frame animation base (auto start/stop, phase)
 │   │   ├── InstrumentBase.cs            # Value, render batching, static cache base
 │   │   ├── Gauge.cs
 │   │   ├── SectorProgressBar.cs
 │   │   ├── VerticalProgressBar.cs
 │   │   ├── BatteryIndicator.cs
 │   │   ├── Compass.cs
-│   │   └── StatusLight.cs
-│   ├── Models/                          # GaugeRange / NeedleShape / IndicatorStatus / BarDirection
-│   └── Primitives/                      # Drawing and palette helpers (internal)
+│   │   ├── StatusLight.cs
+│   │   ├── LoadingRing.cs               # Spinning loading ring
+│   │   └── SignalBars.cs                # Signal bars
+│   ├── Models/                          # GaugeRange / NeedleShape / IndicatorStatus / BarDirection / AnimationStyle / PulseStyle / SpinStyle
+│   └── Primitives/                      # Drawing/palette helpers and animation driver (internal)
 └── samples/IndustrialControls.Demo/     # Sample application
 ```
 
@@ -472,9 +555,10 @@ Fonts follow the system by default.
 **Q7: What happens if `Compass.Value` is outside 0~360?**
 It is wrapped by 360 for display (e.g. `-30` shows as `330°`) without throwing.
 
-**Q8: Does the status-light pulse consume CPU forever?**
-Only while `IsPulsing = true` and the control is attached to the visual tree does a 33 ms `DispatcherTimer` run;
-it stops immediately when disabled or detached.
+**Q8: Do the animations consume CPU forever?**
+No. Every animated control runs a 16 ms `DispatcherTimer` (~60 FPS) only while its animation switch is on, the control is attached
+to the visual tree and it is effectively visible; it stops immediately when disabled, when a status light becomes `Off`, when hidden,
+or when detached. Animation frames only call `InvalidateVisual()` and never trigger measure/layout.
 
 **Q9: Can the controls be used in bulk inside `ItemsControl` / `DataTemplate`?**
 Yes. The controls have no template or child visual tree, and value updates only redraw themselves. Still, avoid hundreds
@@ -482,7 +566,23 @@ of gauges in a single `DataTemplate`.
 
 ---
 
-## 13. License
+## 13. Changelog
+
+### 1.1.1
+
+- Animation audit fixes: status lights keep their static appearance when stopped/off; sector stripes reuse arc geometry and cache value text; animations stop while hidden; the `SignalBars` speed property is unified as `AnimationSpeed`.
+- Added a dedicated animation demo page; the gallery animation switch now covers every animated demo control.
+- Updated the Chinese and English documentation.
+
+### 1.1.0
+
+- Progress bars gained the `IsAnimated` switch, `AnimationStyle` (Stripes / Shimmer / Pulse / Comet) and `AnimationSpeed`.
+- `StatusLight` gained `PulseStyle` (Halo / Breath / Ripple) and `PulsePeriod`.
+- Added the `LoadingRing` (Arc / Comet / Dashes) and `SignalBars` animated controls.
+
+---
+
+## 14. License
 
 [MIT](LICENSE) © 2026 daipeng0809
 

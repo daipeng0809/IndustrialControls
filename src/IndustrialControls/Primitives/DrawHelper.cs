@@ -130,4 +130,37 @@ internal static class DrawHelper
     public static Pen CreatePen(IBrush? brush, double thickness, PenLineCap lineCap = PenLineCap.Flat,
         PenLineJoin lineJoin = PenLineJoin.Miter)
         => new(brush, thickness, null, lineCap, lineJoin);
+
+    /// <summary>
+    /// 在圆角裁剪区域内绘制流动的 45° 斜纹。条纹会以 <paramref name="reference"/> 为基准对齐，
+    /// 因此同一个进度条的多个分段可以共用连续的条纹图案。
+    /// </summary>
+    /// <param name="context">绘图上下文。</param>
+    /// <param name="clip">裁剪区域（通常是填充区域的圆角矩形）。</param>
+    /// <param name="reference">条纹图案的参考矩形（通常是整条轨道）。</param>
+    /// <param name="phase">0~1 的循环相位，每推进 1 移动一个条纹周期。</param>
+    /// <param name="bandWidth">单条亮纹的宽度（像素）。</param>
+    /// <param name="opacity">亮纹透明度（0~1）。</param>
+    public static void DrawMovingStripes(DrawingContext context, RoundedRect clip, Rect reference, double phase,
+        double bandWidth, double opacity = 0.24)
+    {
+        double band = double.IsFinite(bandWidth) ? Math.Clamp(bandWidth, 3, 64) : 12;
+        double period = band * 2;
+        double extent = reference.Width + reference.Height + period * 2;
+        Point center = reference.Center;
+        double normalized = phase - Math.Floor(phase);
+        double offset = normalized * period;
+        double left = center.X - extent / 2 - period + offset;
+        double top = center.Y - extent / 2;
+
+        using (context.PushClip(clip))
+        using (context.PushTransform(Matrix.CreateRotation(Math.PI / 4, center)))
+        using (context.PushOpacity(Math.Clamp(opacity, 0, 1)))
+        {
+            for (double x = left; x < center.X + extent / 2 + period; x += period)
+            {
+                context.DrawRectangle(Brushes.White, null, new Rect(x, top, band, extent));
+            }
+        }
+    }
 }

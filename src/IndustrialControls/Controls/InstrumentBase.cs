@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -19,7 +18,7 @@ namespace IndustrialControls.Controls;
 /// 静态部分（刻度、刻度文字、色带等）会被缓存，只有数值变化时才重绘指针/进度等动态部分。
 /// </para>
 /// </remarks>
-public abstract class InstrumentBase : Control
+public abstract class InstrumentBase : AnimatedControl
 {
     /// <summary>当前值。可从任意线程赋值。</summary>
     public static readonly DirectProperty<InstrumentBase, double> ValueProperty =

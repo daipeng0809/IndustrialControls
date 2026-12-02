@@ -181,7 +181,7 @@
           <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
             <StackPanel Spacing="2">
               <TextBlock Classes="cardTitle" Text="设备电量与状态" />
-              <TextBlock Classes="caption" Text="BatteryIndicator / StatusLight · 支持呼吸灯" />
+              <TextBlock Classes="caption" Text="BatteryIndicator / StatusLight · 支持光晕、整灯呼吸与涟漪" />
             </StackPanel>
 
             <StackPanel Grid.Row="1" Spacing="8">
@@ -201,9 +201,9 @@
 
             <Grid Grid.Row="2" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                   RowSpacing="12" VerticalAlignment="Center">
-              <ic:StatusLight Grid.Row="0" Status="Normal" Label="1# 空压机 · 运行中" IsPulsing="True" />
-              <ic:StatusLight Grid.Row="1" Status="Warning" Label="2# 水泵 · 振动偏高" />
-              <ic:StatusLight Grid.Row="2" Status="Alarm" Label="3# 冷却塔 · 温度告警" IsPulsing="True" />
+              <ic:StatusLight Grid.Row="0" Status="Normal" Label="1# 空压机 · 运行中" IsPulsing="True" PulseStyle="Breath" />
+              <ic:StatusLight Grid.Row="1" Status="Warning" Label="2# 水泵 · 振动偏高" IsPulsing="True" PulseStyle="Halo" />
+              <ic:StatusLight Grid.Row="2" Status="Alarm" Label="3# 冷却塔 · 温度告警" IsPulsing="True" PulseStyle="Ripple" />
               <ic:StatusLight Grid.Row="3" Status="Maintenance" Label="4# 变频器 · 维护模式" />
               <ic:StatusLight Grid.Row="4" Status="Off" Label="5# 备用机组 · 已停机" />
             </Grid>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Threading;
@@ -9,6 +10,14 @@ namespace IndustrialControls.Demo.ViewModels;
 /// <summary>示例主视图模型：用定时器模拟工业现场数据。</summary>
 public sealed class MainViewModel : INotifyPropertyChanged
 {
+    private static readonly AnimationStyleOption[] AnimationStyles =
+    {
+        new(AnimationStyle.Stripes, "流动斜纹 · Stripes"),
+        new(AnimationStyle.Shimmer, "高光扫掠 · Shimmer"),
+        new(AnimationStyle.Pulse, "呼吸 · Pulse"),
+        new(AnimationStyle.Comet, "流光 · Comet"),
+    };
+
     private readonly DispatcherTimer _timer;
     private readonly Random _random = new();
 
@@ -27,6 +36,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private double _demoSweepAngle = 240;
     private double _demoTrackThickness = 12;
     private double _demoNeedleLength = 0.88;
+    private bool _isAnimationEnabled = true;
+    private double _demoAnimationSpeed = 1;
+    private double _demoPulsePeriod = 2.4;
+    private AnimationStyleOption _selectedAnimationStyle = AnimationStyles[0];
 
     public MainViewModel()
     {
@@ -120,6 +133,37 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get => _demoNeedleLength;
         set => Set(ref _demoNeedleLength, value);
+    }
+
+    /// <summary>可选的进度动画样式。</summary>
+    public IReadOnlyList<AnimationStyleOption> AnimationStyleOptions => AnimationStyles;
+
+    /// <summary>是否启用进度条动画。</summary>
+    public bool IsAnimationEnabled
+    {
+        get => _isAnimationEnabled;
+        set => Set(ref _isAnimationEnabled, value);
+    }
+
+    /// <summary>动画速度倍率。</summary>
+    public double DemoAnimationSpeed
+    {
+        get => _demoAnimationSpeed;
+        set => Set(ref _demoAnimationSpeed, value);
+    }
+
+    /// <summary>状态灯呼吸周期（秒）。</summary>
+    public double DemoPulsePeriod
+    {
+        get => _demoPulsePeriod;
+        set => Set(ref _demoPulsePeriod, value);
+    }
+
+    /// <summary>当前选中的动画样式。</summary>
+    public AnimationStyleOption SelectedAnimationStyle
+    {
+        get => _selectedAnimationStyle;
+        set => Set(ref _selectedAnimationStyle, value);
     }
 
     private void Tick()

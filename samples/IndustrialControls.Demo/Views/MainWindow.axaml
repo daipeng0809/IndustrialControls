@@ -26,11 +26,13 @@
           <Border Classes="chip"><TextBlock Text="High Performance" /></Border>
         </StackPanel>
         <TextBlock Classes="caption"
-                   Text="工业仪表盘 / 扇形进度条 / 竖向进度条 / 电池电量 / 指南针 / 状态灯" />
+                   Text="工业仪表盘 / 进度条 / 电池电量 / 指南针 / 状态灯 / 动画控件 · 支持流动斜纹、高光扫掠、呼吸与流光动画" />
       </StackPanel>
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-        <ic:StatusLight Status="{Binding DeviceStatus}" Label="数据链路正常" IsPulsing="True" />
+        <ic:LoadingRing Width="20" Height="20" IsSpinning="True" SpinStyle="Dashes"
+                        SpinSpeed="1.2" Thickness="3" RingBrush="#22D3EE" VerticalAlignment="Center" />
+        <ic:StatusLight Status="{Binding DeviceStatus}" Label="数据链路正常" IsPulsing="True" PulseStyle="Breath" />
         <Border Classes="chip">
           <TextBlock Text="{Binding LastUpdateText}" />
         </Border>
@@ -43,6 +45,9 @@
       </TabItem>
       <TabItem Header="控件画廊">
         <views:GalleryView />
+      </TabItem>
+      <TabItem Header="动画演示">
+        <views:AnimationView />
       </TabItem>
       <TabItem Header="性能压力测试">
         <views:StressTestView />

@@ -1,24 +1,30 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using Avalonia.Threading;
 using IndustrialControls.Primitives;
 
 namespace IndustrialControls.Controls;
 
 /// <summary>
-/// 设备状态灯：支持常亮、呼吸（脉冲）效果与右侧说明文字，用于表示运行/警告/告警等状态。
+/// 设备状态灯：支持常亮、光晕呼吸、整灯呼吸、涟漪扩散与右侧说明文字，用于表示运行/警告/告警等状态。
 /// </summary>
-public class StatusLight : Control
+public class StatusLight : AnimatedControl
 {
     /// <summary>状态级别，决定默认颜色。</summary>
     public static readonly StyledProperty<IndicatorStatus> StatusProperty =
         AvaloniaProperty.Register<StatusLight, IndicatorStatus>(nameof(Status), IndicatorStatus.Off);
 
-    /// <summary>是否显示呼吸（脉冲）光晕。</summary>
+    /// <summary>是否启用呼吸/脉冲动画（具体效果由 <see cref="PulseStyle"/> 决定）。</summary>
     public static readonly StyledProperty<bool> IsPulsingProperty =
         AvaloniaProperty.Register<StatusLight, bool>(nameof(IsPulsing));
+
+    /// <summary>呼吸/脉冲样式。</summary>
+    public static readonly StyledProperty<PulseStyle> PulseStyleProperty =
+        AvaloniaProperty.Register<StatusLight, PulseStyle>(nameof(PulseStyle), PulseStyle.Halo);
+
+    /// <summary>呼吸周期（秒）。</summary>
+    public static readonly StyledProperty<double> PulsePeriodProperty =
+        AvaloniaProperty.Register<StatusLight, double>(nameof(PulsePeriod), 2.4d);
 
     /// <summary>灯珠直径。</summary>
     public static readonly StyledProperty<double> DiameterProperty =
@@ -54,14 +60,14 @@ public class StatusLight : Control
     private static readonly ImmutableSolidColorBrush AlarmBrush = IndustrialPalette.Red;
     private static readonly ImmutableSolidColorBrush MaintenanceBrush = IndustrialPalette.Blue;
 
-    private DispatcherTimer? _timer;
-    private bool _isAttached;
-    private double _pulsePhase;
     private FormattedText? _labelText;
     private string? _labelContent;
     private double _labelSize;
     private FontFamily? _labelFamily;
     private IBrush? _labelBrush;
+    private Pen? _ripplePen;
+    private IBrush? _ripplePenBrush;
+    private double _ripplePenThickness;
 
     static StatusLight()
     {
@@ -76,11 +82,25 @@ public class StatusLight : Control
         set => SetValue(StatusProperty, value);
     }
 
-    /// <summary>是否显示呼吸（脉冲）光晕。</summary>
+    /// <summary>是否启用呼吸/脉冲动画。</summary>
     public bool IsPulsing
     {
         get => GetValue(IsPulsingProperty);
         set => SetValue(IsPulsingProperty, value);
+    }
+
+    /// <summary>呼吸/脉冲样式。</summary>
+    public PulseStyle PulseStyle
+    {
+        get => GetValue(PulseStyleProperty);
+        set => SetValue(PulseStyleProperty, value);
+    }
+
+    /// <summary>呼吸周期（秒）。</summary>
+    public double PulsePeriod
+    {
+        get => GetValue(PulsePeriodProperty);
+        set => SetValue(PulsePeriodProperty, value);
     }
 
     /// <summary>灯珠直径。</summary>
@@ -156,9 +176,12 @@ public class StatusLight : Control
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == IsPulsingProperty || change.Property == StatusProperty)
+        if (change.Property == IsPulsingProperty
+            || change.Property == StatusProperty
+            || change.Property == PulseStyleProperty
+            || change.Property == PulsePeriodProperty)
         {
-            UpdatePulseTimer();
+            UpdateAnimation();
         }
 
         // 文字或灯珠尺寸变化会影响期望尺寸
@@ -172,22 +195,6 @@ public class StatusLight : Control
         }
 
         InvalidateVisual();
-    }
-
-    /// <inheritdoc />
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _isAttached = true;
-        UpdatePulseTimer();
-    }
-
-    /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        _isAttached = false;
-        UpdatePulseTimer();
     }
 
     /// <inheritdoc />
@@ -207,22 +214,56 @@ public class StatusLight : Control
         IBrush brush = ResolveBrush(Status);
         bool active = Status != IndicatorStatus.Off;
 
-        double pulse = IsPulsing ? (Math.Sin(_pulsePhase) + 1) / 2 : 1;
-        double haloScale = IsPulsing ? 1.15 + pulse * 0.55 : 1.55;
-        double haloOpacity = IsPulsing ? 0.35 + pulse * 0.45 : 0.75;
+        // 只有动画真正在运行（已附加、可见且状态不为 Off）时才应用呼吸曲线；
+        // 否则保持静态外观，避免关闭动画或停机时灯珠变暗/光晕跳变。
+        bool pulsing = IsPulsing && active && IsAnimationRunning;
+        double breath = pulsing ? CurrentBreath() : 0;
+        double bodyOpacity = 1;
+        double haloScale = 1.55;
+        double haloOpacity = 0.75;
+
+        if (pulsing)
+        {
+            switch (PulseStyle)
+            {
+                case PulseStyle.Halo:
+                    haloScale = 1.15 + breath * 0.55;
+                    haloOpacity = 0.35 + breath * 0.45;
+                    break;
+
+                case PulseStyle.Breath:
+                    bodyOpacity = 0.4 + breath * 0.6;
+                    haloScale = 1.2 + breath * 0.85;
+                    haloOpacity = 0.2 + breath * 0.6;
+                    break;
+
+                case PulseStyle.Ripple:
+                    haloScale = 1.3 + breath * 0.2;
+                    haloOpacity = 0.3 + breath * 0.2;
+                    break;
+            }
+        }
 
         if (ShowHalo && active)
         {
             DrawHalo(context, brush, center, radius, haloScale, haloOpacity);
         }
 
-        context.DrawEllipse(brush, null, center, radius, radius);
-
-        // 高光，让灯珠看起来是发光的实体
-        var highlightCenter = new Point(center.X - radius * 0.28, center.Y - radius * 0.3);
-        using (context.PushOpacity(0.45))
+        if (pulsing && PulseStyle == PulseStyle.Ripple)
         {
-            context.DrawEllipse(Brushes.White, null, highlightCenter, radius * 0.3, radius * 0.3);
+            DrawRipple(context, brush, center, radius);
+        }
+
+        using (context.PushOpacity(bodyOpacity))
+        {
+            context.DrawEllipse(brush, null, center, radius, radius);
+
+            // 高光，让灯珠看起来是发光的实体
+            var highlightCenter = new Point(center.X - radius * 0.28, center.Y - radius * 0.3);
+            using (context.PushOpacity(0.45))
+            {
+                context.DrawEllipse(Brushes.White, null, highlightCenter, radius * 0.3, radius * 0.3);
+            }
         }
 
         FormattedText? label = EnsureLabelText();
@@ -283,27 +324,47 @@ public class StatusLight : Control
         }
     }
 
-    private void UpdatePulseTimer()
+    /// <summary>向外扩散并淡出的涟漪光圈。</summary>
+    private void DrawRipple(DrawingContext context, IBrush brush, Point center, double radius)
     {
-        bool shouldRun = _isAttached && IsPulsing && Status != IndicatorStatus.Off;
-        if (!shouldRun)
+        double phase = AnimationPhase(1 / CurrentPeriod());
+        double thickness = Math.Max(1, radius * 0.18);
+        if (_ripplePen is null
+            || !ReferenceEquals(_ripplePenBrush, brush)
+            || _ripplePenThickness != thickness)
         {
-            _timer?.Stop();
-            return;
+            _ripplePen = new Pen(brush, thickness);
+            _ripplePenBrush = brush;
+            _ripplePenThickness = thickness;
         }
 
-        if (_timer is null)
+        Pen pen = _ripplePen;
+        for (int i = 0; i < 2; i++)
         {
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
-            _timer.Tick += (_, _) =>
+            double p = phase + i * 0.5;
+            p -= Math.Floor(p);
+
+            double ringRadius = radius * (1.15 + 0.75 * p);
+            double opacity = 0.6 * (1 - p);
+            using (context.PushOpacity(opacity))
             {
-                _pulsePhase += 0.12;
-                InvalidateVisual();
-            };
+                context.DrawEllipse(null, pen, center, ringRadius, ringRadius);
+            }
         }
-
-        _timer.Start();
     }
+
+    /// <summary>当前 0~1 的呼吸波形（余弦缓动）。</summary>
+    private double CurrentBreath()
+    {
+        double phase = AnimationPhase(1 / CurrentPeriod());
+        return 0.5 - 0.5 * Math.Cos(phase * Math.PI * 2);
+    }
+
+    private double CurrentPeriod()
+        => double.IsFinite(PulsePeriod) ? Math.Clamp(PulsePeriod, 0.4, 20) : 2.4;
+
+    private void UpdateAnimation()
+        => SetAnimationActive(IsPulsing && Status != IndicatorStatus.Off);
 
     private static IBrush ResolveBrush(IndicatorStatus status) => status switch
     {

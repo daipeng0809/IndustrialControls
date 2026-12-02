@@ -33,6 +33,18 @@ public class VerticalProgressBar : InstrumentBase
     public static readonly StyledProperty<bool> ProgressGlowProperty =
         AvaloniaProperty.Register<VerticalProgressBar, bool>(nameof(ProgressGlow), true);
 
+    /// <summary>是否启用进度动画。</summary>
+    public static readonly StyledProperty<bool> IsAnimatedProperty =
+        AvaloniaProperty.Register<VerticalProgressBar, bool>(nameof(IsAnimated));
+
+    /// <summary>进度动画样式。</summary>
+    public static readonly StyledProperty<AnimationStyle> AnimationStyleProperty =
+        AvaloniaProperty.Register<VerticalProgressBar, AnimationStyle>(nameof(AnimationStyle), AnimationStyle.Stripes);
+
+    /// <summary>动画速度倍率（1 表示每秒完成一个循环）。</summary>
+    public static readonly StyledProperty<double> AnimationSpeedProperty =
+        AvaloniaProperty.Register<VerticalProgressBar, double>(nameof(AnimationSpeed), 1d);
+
     /// <summary>分段数量；0 表示连续填充。</summary>
     public static readonly StyledProperty<int> SegmentCountProperty =
         AvaloniaProperty.Register<VerticalProgressBar, int>(nameof(SegmentCount), 0);
@@ -109,6 +121,14 @@ public class VerticalProgressBar : InstrumentBase
     private const int MaxSegments = 256;
     private const int MaxScaleCount = 64;
 
+    private static readonly LinearGradientBrush ShimmerBandBrush = CreateVerticalGradient(
+        Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
+        Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF),
+        Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF));
+
+    private static readonly LinearGradientBrush CometUpBrush = CreateCometGradient(brightAtTop: true);
+    private static readonly LinearGradientBrush CometDownBrush = CreateCometGradient(brightAtTop: false);
+
     private Rect _barRect;
     private StreamGeometry? _ticksGeometry;
     private Pen? _tickPen;
@@ -120,6 +140,11 @@ public class VerticalProgressBar : InstrumentBase
     private FontFamily? _valueTextFamily;
     private IBrush? _valueTextBrush;
     private double _valueCenterY;
+    private string _formattedValue = string.Empty;
+    private double _formattedValueNumber = double.NaN;
+    private string? _formattedValueFormat;
+    private string? _formattedUnit;
+    private bool _hasFormattedValue;
 
     /// <summary>填充方向。</summary>
     public BarDirection Direction
@@ -161,6 +186,27 @@ public class VerticalProgressBar : InstrumentBase
     {
         get => GetValue(ProgressGlowProperty);
         set => SetValue(ProgressGlowProperty, value);
+    }
+
+    /// <summary>是否启用进度动画。</summary>
+    public bool IsAnimated
+    {
+        get => GetValue(IsAnimatedProperty);
+        set => SetValue(IsAnimatedProperty, value);
+    }
+
+    /// <summary>进度动画样式。</summary>
+    public AnimationStyle AnimationStyle
+    {
+        get => GetValue(AnimationStyleProperty);
+        set => SetValue(AnimationStyleProperty, value);
+    }
+
+    /// <summary>动画速度倍率。</summary>
+    public double AnimationSpeed
+    {
+        get => GetValue(AnimationSpeedProperty);
+        set => SetValue(AnimationSpeedProperty, value);
     }
 
     /// <summary>分段数量；0 表示连续填充。</summary>
@@ -293,6 +339,17 @@ public class VerticalProgressBar : InstrumentBase
     protected override Size DefaultSize => new(72, 240);
 
     /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsAnimatedProperty || change.Property == AnimationStyleProperty)
+        {
+            SetAnimationActive(IsAnimated && AnimationStyle != AnimationStyle.None);
+        }
+    }
+
+    /// <inheritdoc />
     protected override void RenderCore(DrawingContext context)
     {
         Size size = Bounds.Size;
@@ -355,7 +412,7 @@ public class VerticalProgressBar : InstrumentBase
 
         if (ShowValueText && ValueBrush is not null && ValueFontSize > 0)
         {
-            string content = DrawHelper.FormatValue(Value, ValueFormat) + Unit;
+            string content = GetFormattedValue();
             if (_valueText is null
                 || !string.Equals(content, _valueTextContent, StringComparison.Ordinal)
                 || _valueTextSize != ValueFontSize
@@ -378,6 +435,26 @@ public class VerticalProgressBar : InstrumentBase
         }
     }
 
+    private string GetFormattedValue()
+    {
+        double value = Value;
+        string? format = ValueFormat;
+        string? unit = Unit;
+        if (!_hasFormattedValue
+            || !_formattedValueNumber.Equals(value)
+            || !string.Equals(_formattedValueFormat, format, StringComparison.Ordinal)
+            || !string.Equals(_formattedUnit, unit, StringComparison.Ordinal))
+        {
+            _formattedValue = DrawHelper.FormatValue(value, format) + unit;
+            _formattedValueNumber = value;
+            _formattedValueFormat = format;
+            _formattedUnit = unit;
+            _hasFormattedValue = true;
+        }
+
+        return _formattedValue;
+    }
+
     private void DrawContinuous(DrawingContext context, double ratio, double corner)
     {
         if (ratio <= 0.0005)
@@ -389,16 +466,25 @@ public class VerticalProgressBar : InstrumentBase
         double y = Direction == BarDirection.BottomToTop ? _barRect.Bottom - height : _barRect.Top;
         var rect = new Rect(_barRect.X, y, _barRect.Width, height);
         double radius = Math.Min(corner, height / 2);
+        double pulse = CurrentPulseOpacity();
 
         if (ProgressGlow && ratio < 0.995)
         {
-            using (context.PushOpacity(0.22))
+            using (context.PushOpacity(0.22 * pulse))
             {
                 context.DrawRectangle(ProgressBrush, null, rect.Inflate(2), radius + 2, radius + 2);
             }
         }
 
-        context.DrawRectangle(ProgressBrush, null, rect, radius, radius);
+        using (context.PushOpacity(pulse))
+        {
+            context.DrawRectangle(ProgressBrush, null, rect, radius, radius);
+        }
+
+        if (IsAnimated && AnimationStyle != AnimationStyle.None && AnimationStyle != AnimationStyle.Pulse)
+        {
+            DrawAnimatedOverlay(context, rect, radius, rect);
+        }
     }
 
     private void DrawSegments(DrawingContext context, int segments, double ratio, double corner)
@@ -412,6 +498,8 @@ public class VerticalProgressBar : InstrumentBase
 
         double segmentHeight = available / segments;
         double radius = Math.Min(corner, segmentHeight / 2);
+        double pulse = CurrentPulseOpacity();
+        bool animate = IsAnimated && AnimationStyle != AnimationStyle.None && AnimationStyle != AnimationStyle.Pulse;
 
         for (int i = 0; i < segments; i++)
         {
@@ -428,8 +516,124 @@ public class VerticalProgressBar : InstrumentBase
             }
 
             var rect = new Rect(_barRect.X, y, _barRect.Width, segmentHeight);
-            context.DrawRectangle(ProgressBrush, null, rect, radius, radius);
+            using (context.PushOpacity(pulse))
+            {
+                context.DrawRectangle(ProgressBrush, null, rect, radius, radius);
+            }
+
+            if (animate)
+            {
+                // 以整条轨道为参考，使条纹/流光在分段之间保持连续
+                DrawAnimatedOverlay(context, rect, radius, _barRect);
+            }
         }
+    }
+
+    /// <summary>当前呼吸样式下的填充透明度；其它样式返回 1。</summary>
+    private double CurrentPulseOpacity()
+    {
+        if (!IsAnimated || AnimationStyle != AnimationStyle.Pulse)
+        {
+            return 1;
+        }
+
+        double wave = 0.5 - 0.5 * Math.Cos(AnimationPhase(CurrentAnimationSpeed()) * Math.PI * 2);
+        return 0.45 + 0.55 * wave;
+    }
+
+    private void DrawAnimatedOverlay(DrawingContext context, Rect clipRect, double clipRadius, Rect patternRect)
+    {
+        double phase = AnimationPhase(CurrentAnimationSpeed());
+        bool upward = Direction == BarDirection.BottomToTop;
+
+        switch (AnimationStyle)
+        {
+            case AnimationStyle.Stripes:
+                double band = Math.Max(6, _barRect.Width * 0.34);
+                DrawHelper.DrawMovingStripes(context, new RoundedRect(clipRect, clipRadius), _barRect, phase, band);
+                break;
+
+            case AnimationStyle.Shimmer:
+                DrawShimmer(context, clipRect, clipRadius, patternRect, phase, upward);
+                break;
+
+            case AnimationStyle.Comet:
+                DrawComet(context, clipRect, clipRadius, patternRect, phase, upward);
+                break;
+        }
+    }
+
+    private void DrawShimmer(DrawingContext context, Rect clipRect, double clipRadius, Rect patternRect, double phase,
+        bool upward)
+    {
+        double bandHeight = Math.Max(14, patternRect.Height * 0.26);
+        double span = patternRect.Height + bandHeight * 2;
+        double centerY = upward
+            ? patternRect.Bottom + bandHeight - phase * span
+            : patternRect.Top - bandHeight + phase * span;
+        var band = new Rect(patternRect.X - 2, centerY - bandHeight / 2, patternRect.Width + 4, bandHeight);
+
+        using (context.PushClip(new RoundedRect(clipRect, clipRadius)))
+        {
+            context.DrawRectangle(ShimmerBandBrush, null, band);
+        }
+    }
+
+    private void DrawComet(DrawingContext context, Rect clipRect, double clipRadius, Rect patternRect, double phase,
+        bool upward)
+    {
+        double tail = Math.Clamp(patternRect.Height * 0.4, 24, 180);
+        double span = patternRect.Height + tail * 2;
+        double headY = upward
+            ? patternRect.Bottom + tail - phase * span
+            : patternRect.Top - tail + phase * span;
+        Rect tailRect = upward
+            ? new Rect(patternRect.X, headY, patternRect.Width, tail)
+            : new Rect(patternRect.X, headY - tail, patternRect.Width, tail);
+
+        using (context.PushClip(new RoundedRect(clipRect, clipRadius)))
+        {
+            context.DrawRectangle(upward ? CometUpBrush : CometDownBrush, null, tailRect);
+
+            double headRadius = Math.Max(2.5, patternRect.Width * 0.32);
+            using (context.PushOpacity(0.75))
+            {
+                context.DrawEllipse(Brushes.White, null,
+                    new Point(patternRect.Center.X, headY), headRadius, headRadius * 0.7);
+            }
+
+            context.DrawRectangle(Brushes.White, null,
+                new Rect(patternRect.X, headY - 1, patternRect.Width, 2));
+        }
+    }
+
+    private double CurrentAnimationSpeed()
+        => double.IsFinite(AnimationSpeed) ? Math.Clamp(AnimationSpeed, 0.05, 8) : 1;
+
+    private static LinearGradientBrush CreateVerticalGradient(params Color[] colors)
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        };
+
+        for (int i = 0; i < colors.Length; i++)
+        {
+            double offset = colors.Length == 1 ? 0 : (double)i / (colors.Length - 1);
+            brush.GradientStops.Add(new GradientStop(colors[i], offset));
+        }
+
+        return brush;
+    }
+
+    private static LinearGradientBrush CreateCometGradient(bool brightAtTop)
+    {
+        Color bright = Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF);
+        Color transparent = Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF);
+        return brightAtTop
+            ? CreateVerticalGradient(bright, transparent)
+            : CreateVerticalGradient(transparent, bright);
     }
 
     private void RebuildStatic(Size size)
